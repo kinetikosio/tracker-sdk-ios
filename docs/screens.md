@@ -520,12 +520,19 @@ struct TrackerNotice: View {
             return Notice(title: "Movement tracking is paused",
                           message: "Motion & Fitness is off for this app, so walking isn't recorded. Turn it on in Settings.",
                           button: "Open Settings", action: openAppSettings)
+        case .stopped:
+            return Notice(title: "Movement tracking is off",
+                          message: "Background tracking is turned off, so walking isn't recorded.",
+                          button: "Turn on", action: { Task { await Tracker.startTracking() } })
         case .studyInactive:
             return Notice(title: "The study isn't active at the moment",
                           message: "Walking isn't recorded until it resumes. There's nothing you need to do.")
         case .revoked:
             return Notice(title: "You're no longer taking part",
                           message: "Your walking isn't recorded any more.")
+        case .signedOut:
+            return Notice(title: "You're signed out",
+                          message: "Sign in to record your walking.")
         default:
             return nil
         }
@@ -560,7 +567,7 @@ struct TrackerStatusBadge: View {
 
 `RecordedTodayCard` shows today's recorded walking, split into background tracking and recorded walks or walk tests. `RecordWalkCard` leads to the walk screen. `RecordedWeekCard` shows the last seven days, with today highlighted. It needs nothing but the SDK; `WalkingWeekCard` ([Walking this week](#14-walking-this-week)) is the same card with Kinetikos' walking time.
 
-![The Today cards, with the notice, in light and dark mode](../images/templates/today.png)
+![The Today screen, in light and dark mode](../images/templates/today.png)
 
 ```swift
 // TodayCards.swift
@@ -740,8 +747,8 @@ struct WalkSessionView: View {
                 sessionButton
 
                 Text(testMode
-                     ? "Walk at your normal pace until the timer ends. Stopping early discards the result."
-                     : "Walk for as long as you like. The session is saved when you stop.")
+                     ? "Walk at your normal pace until the timer ends. The test must be continuous, without pauses or stops. Failing to do so can make the result invalid."
+                     : "Walk for up to 1 hour. Your session will be saved when you press the stop button.")
                     .font(theme.bodyFont)
                     .foregroundStyle(theme.secondaryText)
                     .multilineTextAlignment(.center)
@@ -833,7 +840,6 @@ struct WalkSessionView: View {
 
     private static func discarded(_ outcome: TrackerStatus.WalkTestOutcome) -> String {
         switch outcome {
-        case .stoppedMoving: return "Test stopped because no movement was detected. It was not saved."
         case .stoppedEarly: return "Test stopped before six minutes. It was not saved."
         default: return "Test stopped because of an error. It was not saved."
         }
@@ -1199,7 +1205,7 @@ Send the phone's own time zone as `tz`: it decides which day is yesterday, and w
 
 **About You.** Kinetikos uses date of birth, gender at birth, height and weight to work out walk-test effort, and uses population averages for what is missing. The backend accepts `gender_at_birth` as `male`, `female`, `intersex` or `prefer_not_to_say`, height from 50 to 260 cm, weight from 10 to 400 kg, and a date of birth in the past, as `yyyy-MM-dd`. The tracKer app asks for all four before the walk test; whether you do is up to you.
 
-**Gait Vitals.** Each night Kinetikos compares the day's walking with the person's usual range: the median and spread of up to the previous 90 days. `gait_vitals.vitals` has one point per metric with enough history: the day's `value`, the usual `med`, and `z`, how far from usual (clamped to ±3). `status` is `typical` within one spread of usual, `mild` up to two, and `outlier` beyond. `summary` counts them. With no walking that day, `vitals` is empty and `summary` null. `daily_pattern` and `weekly_pattern` hold the usual value of each metric for each hour of the day (24, midnight first) and each day of the week (7, Monday first); `null` where there's no walking to go by. The metrics are duration (minutes), steps, distance (metres), speed (m/s) and vigour (MET-minutes, shown as Effort).
+**Gait Vitals.** Each night Kinetikos compares the day's walking with the person's usual range: the median and spread of up to the previous 90 days. `gait_vitals.vitals` has one point per metric with enough history: the day's `value`, the usual `med`, and `z`, how far from usual (clamped to ±3). `status` is `typical` within one spread of usual, `mild` up to two, and `outlier` beyond. `summary` counts them. With no walking that day, `vitals` is empty and `summary` null. `daily_pattern` and `weekly_pattern` hold the usual value of each metric for each hour of the day (24, midnight first) and each day of the week (7, Monday first); `null` where there's no walking to go by. The metrics are duration (sent in seconds; `GaitMetric.formatted` shows minutes), steps, distance (metres), speed (m/s) and vigour (MET-minutes, shown as Effort).
 
 **Walking time.** Every day of the window is there, with zeros for a day with nothing recorded. `total_minutes` is everything recorded: background tracking, recorded walks and walk tests. `processed` is what Kinetikos found in the day's background tracking: `walking_minutes`, and a `status` of `processed` (all analysed), `partial` (some; the figure can grow), `pending` (uploaded, none analysed yet: `walking_minutes` is `null`), `no_data` (nothing recorded) or `failed` (some recordings couldn't be analysed). It's missing while Kinetikos has no analysis for the participant yet; show recorded time then.
 
@@ -1354,12 +1360,14 @@ enum GaitMetric: String, Decodable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// A value as the cards print it, without the unit.
+    /// A value as Kinetikos sends it, as the cards print it, without the unit.
+    /// Kinetikos sends duration in seconds; it's printed in minutes.
     func formatted(_ value: Double) -> String {
         switch self {
         case .speed: value.formatted(.number.precision(.fractionLength(2)))
         case .vigour: value.formatted(.number.precision(.fractionLength(1)))
-        case .duration, .steps, .distance: value.formatted(.number.precision(.fractionLength(0)))
+        case .duration: (value / 60).formatted(.number.precision(.fractionLength(0)))
+        case .steps, .distance: value.formatted(.number.precision(.fractionLength(0)))
         }
     }
 }

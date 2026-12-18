@@ -18,8 +18,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "TrackerSDK",
-            url: "https://github.com/kinetikosio/tracker-sdk-ios/releases/download/1.0.0-beta.6/TrackerSDK-1.0.0-beta.6.xcframework.zip",
-            checksum: "ec459f8a91ee1ddd5704afb1b1b3285cd929aa1be6d2ab0256b3e02955d5ca6d"
+            url: "https://github.com/kinetikosio/tracker-sdk-ios/releases/download/1.0.0-beta.8/TrackerSDK-1.0.0-beta.8.xcframework.zip",
+            checksum: "e08fd6ffba96178898575862d027e6a0dece04f5ec28fd4f6692c1e6698be697"
         ),
     ]
 )

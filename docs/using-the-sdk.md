@@ -26,14 +26,14 @@ iOS doesn't let a library register itself for background work, so your app decla
 | Info.plist key | Value | Why |
 |---|---|---|
 | `NSMotionUsageDescription` | Your wording | The Motion & Fitness permission prompt. Required. |
-| `UIBackgroundModes` | `fetch`, `processing`, `remote-notification`, `audio` | Collecting walking in the background, uploads, silent-push wake-ups, and keeping a walk test recording with the screen locked (see [App Store review](going-live.md#app-store-review-the-audio-background-mode)). |
+| `UIBackgroundModes` | `fetch`, `processing`, `remote-notification` | Collecting walking in the background, uploads and push notifications. Not `audio` (see [App Store review](going-live.md#app-store-review-no-audio-background-mode)). |
 | `BGTaskSchedulerPermittedIdentifiers` | `$(PRODUCT_BUNDLE_IDENTIFIER).refresh`, `.processing`, `.overnight` | The SDK's background tasks. They must be exactly these, built from **your** bundle ID. |
 
 The SDK is a pre-built binary framework (`TrackerSDK.xcframework`) with no dependencies of its own; Xcode checks its checksum and signature when it downloads it.
 
 ## The token provider
 
-The SDK calls your `tokenProvider` whenever it needs a token, including **when the app was woken in the background with no UI** (a silent push or background task gives about 30 seconds). It must:
+The SDK calls your `tokenProvider` whenever it needs a token. It must:
 
 - return a participant token from your server ([Your backend](backend.md#3-give-your-app-participant-tokens)), using the session your app keeps, e.g. a refresh token in the keychain;
 - when `forceRefresh` is `true`, fetch a **new** token instead of returning a cached one: the SDK passes it after Kinetikos refused the last token (it expired), and then retries the request once;
@@ -90,7 +90,19 @@ await Tracker.startTracking()
 - `stopTracking()` pauses background recording without withdrawing consent.
 - Turning off Motion & Fitness after granting it is a **withdrawal** of consent ([what happens](#what-the-sdk-does-on-its-own)), not a pause: say so near your permission settings, and ask for consent again when `state` is `withdrawn`. Asking for the permission *before* recording consent, as Kinetikos' app does, keeps a consent off Kinetikos' ledger for someone who then refuses it.
 
-*Not available yet: per-integrator silent pushes.* Kinetikos wakes phones with silent pushes so background recording keeps going, and that needs pushes signed with **your** APNs key. Until that's supported, the SDK relies on iOS background tasks alone. Recording still works, but iOS runs those tasks less often when the app isn't opened. Keep the push code from the app delegate in place: it starts working without an app update. When it's available, Kinetikos will ask you for your APNs key (`.p8`), its key ID and your team ID.
+By default, the SDK collects walking data and uploads it whenever iOS runs the app's background tasks. iOS does this less often for apps that users don't open regularly, so walks can take longer to arrive.
+
+To get walking data more often, we offer more frequent background collection, set up separately for each integrator. It uses the app delegate code you've already added, so please keep it in place.
+
+We also need your APNs key (`.p8` file), its key ID and your team ID. The key needs to be yours, for a few reasons:
+
+- Apple only allows the developer account that publishes an app to communicate with the devices where it's installed.
+- Your users' devices stay connected to your account rather than a third party's, which keeps your app in line with your privacy commitments to them.
+- You stay in control. The key is visible in your Apple Developer account, and you can revoke or replace it at any time.
+
+We recommend creating a topic-specific key for the production environment, linked only to the app that uses our SDK. That way, the key can only be used with that app and not with any of your other apps.
+
+We'll guide you through each step, from creating the key to checking that everything works.
 
 ## Recording a walk and the 6-minute walk test
 
@@ -98,11 +110,17 @@ await Tracker.startTracking()
 await Tracker.startWalkTest()          // false if something is already recording
 await Tracker.stopWalkTest()           // stopping early discards the test
 
-await Tracker.startManualRecording()   // the person stops it themselves
+await Tracker.startManualRecording()   // the person stops it themselves, within an hour
 await Tracker.stopManualRecording()    // saved and uploaded
 ```
 
-The walk test runs for `Tracker.walkTestDurationSeconds` (6 minutes) and fails if the person stops moving for `Tracker.walkTestIdleTimeoutSeconds` (45 seconds). Only a completed test is uploaded.
+The walk test runs for `Tracker.walkTestDurationSeconds` (6 minutes). Only a completed test is uploaded. The test must be walked without pausing: a pause of `Tracker.walkTestIdleTimeoutSeconds` (45 seconds) makes it invalid when the backend processes it. iOS doesn't stop the test on a pause, so tell the person before they start.
+
+A manual recording lasts at most an hour. One not stopped within the hour is invalid: it isn't saved as a recording, and the walking in it counts as background tracking instead.
+
+A recording or test keeps going with the screen locked, as iOS keeps its own motion history (accelerometer only). The SDK reads the session back from it once iOS has written it, a few minutes after the end at most, and uploads it then: nobody waits for it. If iOS closes your app during a session, the session is taken up again the next time your app starts, as long as its time isn't up; a walk test whose six minutes are up by then is saved as completed.
+
+With `Tracker.walkTestCompletionFeedback` on, the SDK plays a chime when the test ends with your app open, and schedules a local notification (sound and vibration) for the end, which reaches a locked phone. The notification needs notification permission, which the SDK never asks for: ask for it in your app, e.g. before the first test.
 
 ## Status and events
 

@@ -2,7 +2,7 @@
 
 Add walking tracking and the 6-minute walk test to your iPhone app. The SDK records in the background, sends the recordings to Kinetikos, and works with **your** login: your users never see a Kinetikos screen.
 
-> **Pre-release.** Everything below works today. One extra, silent pushes signed with your own key, is not available yet ([details](docs/using-the-sdk.md#permissions-and-tracking)).
+> **Pre-release.** Everything below works today.
 
 ## How it works
 
@@ -45,7 +45,6 @@ Open your app target's Info.plist as source code and add:
     <string>fetch</string>
     <string>processing</string>
     <string>remote-notification</string>
-    <string>audio</string>
 </array>
 <key>BGTaskSchedulerPermittedIdentifiers</key>
 <array>
@@ -55,7 +54,7 @@ Open your app target's Info.plist as source code and add:
 </array>
 ```
 
-Then in **Signing & Capabilities**, add **Push Notifications** and **Background Modes**, and tick the same four modes.
+Then in **Signing & Capabilities**, add **Push Notifications** and **Background Modes**, and tick the same three modes. Don't add **Audio**: App Review rejects it in an app that plays no sound.
 
 Change the motion sentence to your own words, but keep everything else exactly as it is. **Without these settings, recording stops whenever your app is closed**, and nothing tells you.
 
@@ -171,6 +170,6 @@ Use a **real iPhone** (the simulator has no motion sensors) and the development 
 - **[Screens you can copy](docs/screens.md)**: ready-made SwiftUI screens for consent, today's walking, the walk test, settings and results, in light and dark mode.
 - **[Using the SDK](docs/using-the-sdk.md)**: the walk test, status updates, settings, sign-out, and what the SDK does by itself (revocation, withdrawal, offline).
 - **[Your backend](docs/backend.md)**: the three calls your server makes, and what each answer means.
-- **[Testing and going live](docs/going-live.md)**: the App Store review note you need, privacy, and a checklist before release.
+- **[Testing and going live](docs/going-live.md)**: what App Store review checks, privacy, and a checklist before release.
 
-![Ready-made screens: the Today cards, in light and dark mode](images/templates/today.png)
+![Ready-made screens: the Today screen, in light and dark mode](images/templates/today.png)
