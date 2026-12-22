@@ -1,6 +1,6 @@
 # Kinetikos Tracker SDK License
 
-Copyright (c) 2026 Kinetikos. All rights reserved.
+© 2026 Kinetikos Health. All rights reserved.
 
 This software development kit, including the compiled libraries, documentation and sample code in this repository (the "SDK"), is proprietary to Kinetikos.
 
